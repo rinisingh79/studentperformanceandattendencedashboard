@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets and local configuration
+.env
+*.pem
+
+# Generated exports / local data (remove these patterns if you intend to track
+# approved, anonymised project datasets)
+# Keep the generated synthetic CSV examples in Git; do not commit real student records.
+
+# Power BI temporary files
+*.tmp
