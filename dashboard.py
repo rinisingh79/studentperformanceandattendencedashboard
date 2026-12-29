@@ -1,11 +1,21 @@
 """Interactive Student Performance and Attendance Dashboard."""
 from pathlib import Path
+import sys
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data" / "cleaned"
+sys.path.insert(0, str(ROOT / "python"))
+
+from charts import (  # noqa: E402
+    attendance_category_chart,
+    attendance_vs_marks_scatter,
+    compute_kpis,
+    department_marks_chart,
+    pass_fail_chart,
+    subject_performance_chart,
+)
 st.set_page_config(page_title="Student Performance Dashboard", page_icon="🎓", layout="wide")
 
 st.markdown("""
@@ -61,12 +71,13 @@ elif status == "At-risk":
 elif status == "Low attendance only":
     view = view[view["Low_Attendance"] & ~view["At_Risk"]]
 
-total = len(view)
-avg_marks = view["Overall_Avg"].mean()
-avg_att = view["Attendance_Pct"].mean()
-pass_rate = view["Pass_Fail"].eq("Pass").mean() * 100
-low_count = int(view["Low_Attendance"].sum())
-risk_count = int(view["At_Risk"].sum())
+kpis = compute_kpis(view)
+total = kpis["total"]
+avg_marks = kpis["avg_marks"]
+avg_att = kpis["avg_attendance"]
+pass_rate = kpis["pass_rate"]
+low_count = kpis["low_attendance"]
+risk_count = kpis["at_risk"]
 
 k1, k2, k3, k4, k5, k6 = st.columns(6)
 k1.metric("Students", f"{total:,}")
@@ -80,37 +91,25 @@ st.divider()
 left, right = st.columns(2)
 with left:
     st.subheader("Average marks by department")
-    dept = view.groupby("Department", as_index=False)["Overall_Avg"].mean()
-    st.plotly_chart(px.bar(dept, x="Department", y="Overall_Avg",
-        color="Department", text_auto=".2f", title="Department comparison"),
-        use_container_width=True)
+    st.plotly_chart(department_marks_chart(view), use_container_width=True)
 with right:
     st.subheader("Attendance categories")
-    cat = view["Attendance_Category"].value_counts().rename_axis("Category").reset_index(name="Students")
-    st.plotly_chart(px.bar(cat, x="Category", y="Students", color="Category",
-        text_auto=True), use_container_width=True)
+    st.plotly_chart(attendance_category_chart(view), use_container_width=True)
 
 st.subheader("Subject performance")
 subject_codes = [c for c in ["CS201", "CS203", "MA201", "EC201", "HS201"] if c in view.columns]
 if subject_codes:
-    subject_means = view[subject_codes].mean().rename_axis("Subject").reset_index(name="Average marks")
-    st.plotly_chart(px.bar(subject_means, x="Subject", y="Average marks",
-        text_auto=".2f", color="Subject"), use_container_width=True)
+    st.plotly_chart(subject_performance_chart(view, subject_codes), use_container_width=True)
 else:
     st.info("Subject columns are not available in this summary file.")
 
 left, right = st.columns(2)
 with left:
     st.subheader("Attendance vs overall marks")
-    st.plotly_chart(px.scatter(view, x="Attendance_Pct", y="Overall_Avg",
-        color="Attendance_Category", hover_name="Student_Name",
-        hover_data=["Student_ID", "Department"], labels={
-            "Attendance_Pct": "Attendance (%)", "Overall_Avg": "Overall average"
-        }), use_container_width=True)
+    st.plotly_chart(attendance_vs_marks_scatter(view), use_container_width=True)
 with right:
     st.subheader("Pass / fail")
-    pf = view["Pass_Fail"].value_counts().rename_axis("Result").reset_index(name="Students")
-    st.plotly_chart(px.pie(pf, names="Result", values="Students", hole=.55), use_container_width=True)
+    st.plotly_chart(pass_fail_chart(view), use_container_width=True)
 
 st.subheader("Student records")
 search = st.text_input("Search by student name or ID")
