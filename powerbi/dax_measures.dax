@@ -1,0 +1,83 @@
+-- DAX Measures for Student Performance and Attendance Dashboard
+-- Model tables: Students (1) <-> (1) Attendance, Students (1) -> (*) Marks
+
+Total Students =
+DISTINCTCOUNT ( Students[Student_ID] )
+
+Average Marks =
+AVERAGEX (
+    Students,
+    CALCULATE ( AVERAGE ( Marks[Marks] ) )
+)
+
+Average Attendance % =
+AVERAGE ( Attendance[Attendance_Pct] )
+
+Pass Rate % =
+VAR PassedStudents =
+    COUNTROWS (
+        FILTER (
+            Students,
+            VAR AvgScore = CALCULATE ( AVERAGE ( Marks[Marks] ) )
+            RETURN NOT ISBLANK ( AvgScore ) && AvgScore >= 40
+        )
+    )
+RETURN
+    DIVIDE ( PassedStudents, [Total Students], 0 )
+
+Low Attendance Count =
+COUNTROWS (
+    FILTER (
+        Students,
+        VAR Att = CALCULATE ( AVERAGE ( Attendance[Attendance_Pct] ) )
+        RETURN NOT ISBLANK ( Att ) && Att < 75
+    )
+)
+
+At-Risk Count =
+COUNTROWS (
+    FILTER (
+        Students,
+        VAR Att = CALCULATE ( AVERAGE ( Attendance[Attendance_Pct] ) )
+        VAR AvgScore = CALCULATE ( AVERAGE ( Marks[Marks] ) )
+        RETURN
+            NOT ISBLANK ( Att )
+            && NOT ISBLANK ( AvgScore )
+            && Att < 75
+            && AvgScore < 50
+    )
+)
+
+Low Attendance Only Count =
+[Low Attendance Count] - [At-Risk Count]
+
+Incomplete Marks Students =
+COUNTROWS (
+    FILTER (
+        Students,
+        CALCULATE ( COUNT ( Marks[Marks] ) ) < 5
+    )
+)
+
+Subject Average =
+AVERAGE ( Marks[Marks] )
+
+Attendance Marks Correlation r =
+VAR ValidStudents =
+    FILTER (
+        Students,
+        NOT ISBLANK ( CALCULATE ( AVERAGE ( Attendance[Attendance_Pct] ) ) )
+            && NOT ISBLANK ( CALCULATE ( AVERAGE ( Marks[Marks] ) ) )
+    )
+VAR MeanX = AVERAGEX ( ValidStudents, CALCULATE ( AVERAGE ( Attendance[Attendance_Pct] ) ) )
+VAR MeanY = AVERAGEX ( ValidStudents, CALCULATE ( AVERAGE ( Marks[Marks] ) ) )
+VAR CovXY =
+    SUMX (
+        ValidStudents,
+        ( CALCULATE ( AVERAGE ( Attendance[Attendance_Pct] ) ) - MeanX )
+            * ( CALCULATE ( AVERAGE ( Marks[Marks] ) ) - MeanY )
+    )
+VAR StdX = SQRT ( SUMX ( ValidStudents, POWER ( CALCULATE ( AVERAGE ( Attendance[Attendance_Pct] ) ) - MeanX, 2 ) ) )
+VAR StdY = SQRT ( SUMX ( ValidStudents, POWER ( CALCULATE ( AVERAGE ( Marks[Marks] ) ) - MeanY, 2 ) ) )
+RETURN
+    DIVIDE ( CovXY, StdX * StdY )
