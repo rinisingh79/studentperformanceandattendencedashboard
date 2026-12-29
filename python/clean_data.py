@@ -76,7 +76,11 @@ def build_student_summary(
         labels=GRADE_LABELS,
         right=False,
     ).astype("string")
-    summary["Pass_Fail"] = np.where(summary["Overall_Avg"] >= 40, "Pass", "Fail")
+    summary["Pass_Fail"] = np.select(
+        [summary["Overall_Avg"].isna(), summary["Overall_Avg"] >= 40],
+        ["Not Available", "Pass"],
+        default="Fail",
+    )
     summary["Low_Attendance"] = summary["Attendance_Pct"] < 75
     summary["At_Risk"] = summary["Low_Attendance"] & (summary["Overall_Avg"] < 50)
     summary["Attendance_Category"] = np.select(
