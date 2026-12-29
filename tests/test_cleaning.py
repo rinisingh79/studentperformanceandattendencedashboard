@@ -206,6 +206,36 @@ def test_build_student_summary_attendance_risk_categories_and_nan_marks():
     # STU004: missing attendance and marks preserved by left join
     assert pd.isna(summary.loc["STU004", "Attendance_Pct"])
     assert pd.isna(summary.loc["STU004", "Overall_Avg"])
+    assert summary.loc["STU004", "Pass_Fail"] == "Not Available"
+
+
+def test_build_student_summary_all_nan_marks_is_not_available():
+    students = pd.DataFrame(
+        {"Student_ID": ["STU001", "STU002"], "Department": ["CSE", "ECE"], "Semester": [3, 3]}
+    )
+    attendance = pd.DataFrame(
+        {
+            "Student_ID": ["STU001", "STU002"],
+            "Semester": [3, 3],
+            "Classes_Held": [100, 100],
+            "Classes_Attended": [80, 60],
+            "Attendance_Pct": [80.0, 60.0],
+        }
+    )
+    marks = pd.DataFrame(
+        {
+            "Student_ID": ["STU001", "STU001", "STU002"],
+            "Subject_Code": ["CS201", "CS203", "CS201"],
+            "Marks": [np.nan, np.nan, 35.0],
+        }
+    )
+
+    summary = build_student_summary(students, attendance, marks).set_index("Student_ID")
+
+    assert pd.isna(summary.loc["STU001", "Overall_Avg"])
+    assert pd.isna(summary.loc["STU001", "Grade"])
+    assert summary.loc["STU001", "Pass_Fail"] == "Not Available"
+    assert summary.loc["STU002", "Pass_Fail"] == "Fail"
 
 
 def test_pipeline_generates_clean_files():
