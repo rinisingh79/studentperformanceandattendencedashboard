@@ -37,7 +37,11 @@ CREATE OR REPLACE VIEW vw_student_overall AS
 SELECT s.student_id, s.student_name, s.department, s.semester,
        a.attendance_pct,
        AVG(m.marks) AS overall_avg,
-       CASE WHEN AVG(m.marks) >= 40 THEN 'Pass' ELSE 'Fail' END AS pass_fail,
+       CASE
+           WHEN AVG(m.marks) IS NULL THEN 'Not Available'
+           WHEN AVG(m.marks) >= 40 THEN 'Pass'
+           ELSE 'Fail'
+       END AS pass_fail,
        CASE WHEN a.attendance_pct < 75 THEN 'Y' ELSE 'N' END AS low_attendance,
        CASE WHEN a.attendance_pct < 75 AND AVG(m.marks) < 50 THEN 'Y' ELSE 'N' END AS at_risk
 FROM students s
